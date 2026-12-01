@@ -94,27 +94,31 @@ public class FileFacadeREST {
     }
 
     @POST
-    public Object get(Map<String, Object> m) {
+    public Object get(Map<String, Object> m) throws IOException {
+
         String f = (String) m.get("current");
 
-        ArrayList<Map<String, Object>> list = new ArrayList<>();
-        ArrayList<Map<String, Object>> parents = new ArrayList<>();
+        int page = Math.max(1, parseInt(m.get("page"), 1));
+        int size = Math.max(1,
+                Math.min(100, parseInt(m.get("size"), 50)));
+
+        String filter = Objects.toString(
+                m.getOrDefault("filter", ""), "").trim().toLowerCase(Locale.ROOT);
+
+        List<Map<String, Object>> list = new ArrayList<>();
+        List<Map<String, Object>> parents = new ArrayList<>();
 
         if (f == null) {
-            File[] drives = File.listRoots();
+            for (File drive : File.listRoots()) {
+                String path = drive.getAbsolutePath();
 
-            if (drives != null) {
-                for (File drive : drives) {
-                    String path = drive.getAbsolutePath();
-
-                    if (path.matches("^[A-Za-z]:[/\\\\]$")) {
-                        path = path.substring(0, 2);
-                    }
-
-                    list.add(Map.of(
-                            "path", path,
-                            "type", 'D'));
+                if (path.matches("^[A-Za-z]:[/\\\\]$")) {
+                    path = path.substring(0, 2);
                 }
+
+                list.add(Map.of(
+                        "path", path,
+                        "type", "D"));
             }
 
             return Map.of(
@@ -122,53 +126,101 @@ public class FileFacadeREST {
                     "data", list);
         }
 
-        // "D:" debe interpretarse como "D:\"
         if (f.matches("^[A-Za-z]:$")) {
             f += File.separator;
         }
 
-        File directory = new File(f);
+        Path directory = Paths.get(f).toRealPath();
 
-        File[] files = directory.listFiles();
+        // IMPORTANTE:
+        // Antes de listar, validar que directory esté dentro
+        // de las rutas autorizadas para el usuario.
 
-        if (files != null) {
-            for (File file : files) {
+        if (!Files.isDirectory(directory)) {
+            throw new IllegalArgumentException(
+                    "La ruta no es un directorio");
+        }
+
+        long offset = (long) (page - 1) * size;
+
+        long total;
+
+        try (Stream<Path> stream = Files.list(directory)) {
+            total = stream
+                    .filter(p -> matchesFilter(p, filter))
+                    .count();
+        }
+
+        try (Stream<Path> stream = Files.list(directory)) {
+
+            List<Path> selected = stream
+                    .filter(p -> matchesFilter(p, filter))
+                    .sorted(Comparator.comparing(
+                            p -> p.getFileName()
+                                    .toString()
+                                    .toLowerCase(Locale.ROOT)))
+                    .skip(offset)
+                    .limit(size)
+                    .collect(Collectors.toList());
+
+            for (Path path : selected) {
+                File file = path.toFile();
+
                 list.add(Map.of(
                         "path", file.getAbsolutePath(),
                         "lastModified", file.lastModified(),
                         "name", file.getName(),
-                        "type", file.isFile() ? 'F' : 'D',
+                        "type", file.isFile() ? "F" : "D",
                         "length", file.length()));
             }
         }
 
-        File current = directory;
+        File current = directory.toFile();
 
         while (current != null) {
             String path = current.getAbsolutePath();
 
-            // D:\ -> D:
             if (current.getParentFile() == null
                     && path.matches("^[A-Za-z]:[/\\\\]$")) {
                 path = path.substring(0, 2);
             }
 
-            parents.add(
-                    0,
-                    Map.of(
-                            "name",
-                            current.getName().isEmpty()
-                                    ? path
-                                    : current.getName(),
-                            "path",
-                            path));
+            parents.add(0, Map.of(
+                    "name", current.getName().isEmpty()
+                            ? path
+                            : current.getName(),
+                    "path", path));
 
             current = current.getParentFile();
         }
 
         return Map.of(
                 "parents", parents,
-                "data", list);
+                "data", list,
+                "pagination", Map.of(
+                        "page", page,
+                        "size", size,
+                        "total", total,
+                        "totalPages", (total + size - 1) / size));
+    }
+
+    private boolean matchesFilter(Path path, String filter) {
+        return filter.isEmpty()
+                || path.getFileName()
+                        .toString()
+                        .toLowerCase(Locale.ROOT)
+                        .contains(filter);
+    }
+
+    private int parseInt(Object value, int defaultValue) {
+        if (value == null) {
+            return defaultValue;
+        }
+        try {
+            return Integer.parseInt(value.toString());
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
     }
 
     @POST
