@@ -152,7 +152,7 @@ public class FileFacadeREST {
 
         long total;
 
-        try (Stream<Path> stream = Files.list(directory)) {
+        try (Stream<java.nio.file.Path> stream = Files.list(directory)) {
             total = stream
                     .filter(p -> matchesFilter(p, filter))
                     .count();
@@ -211,7 +211,7 @@ public class FileFacadeREST {
                         "totalPages", (total + size - 1) / size));
     }
 
-    private boolean matchesFilter(Path path, String filter) {
+    private boolean matchesFilter(java.nio.file.Path path, String filter) {
         return filter.isEmpty()
                 || path.getFileName()
                         .toString()
