@@ -36,7 +36,6 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.nio.file.Path;
 
 
 @Path("file")
@@ -138,7 +137,7 @@ public class FileFacadeREST {
             f += File.separator;
         }
 
-        Path directory = Paths.get(f).toRealPath();
+        java.nio.file.Path directory = Paths.get(f).toRealPath();
 
         // IMPORTANTE:
         // Antes de listar, validar que directory esté dentro
@@ -159,9 +158,9 @@ public class FileFacadeREST {
                     .count();
         }
 
-        try (Stream<Path> stream = Files.list(directory)) {
+        try (Stream<java.nio.file.Path> stream = Files.list(directory)) {
 
-            List<Path> selected = stream
+            List<java.nio.file.Path> selected = stream
                     .filter(p -> matchesFilter(p, filter))
                     .sorted(Comparator.comparing(
                             p -> p.getFileName()
@@ -171,7 +170,7 @@ public class FileFacadeREST {
                     .limit(size)
                     .collect(Collectors.toList());
 
-            for (Path path : selected) {
+            for (java.nio.file.Path path : selected) {
                 File file = path.toFile();
 
                 list.add(Map.of(
