@@ -329,6 +329,7 @@ pipeline {
                             "-Dquarkus.http.port=$env:PORT -jar quarkus-run.jar"
                         )
                         $serviceEnvironment = @(
+                            "QUARKUS_HTTP_PORT=$env:PORT",
                             "QUARKUS_DATASOURCE_DB_KIND=mysql",
                             "QUARKUS_DATASOURCE_JDBC_URL=$mysqlUrl",
                             "QUARKUS_DATASOURCE_USERNAME=$mysqlUsername",
