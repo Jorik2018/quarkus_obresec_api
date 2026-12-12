@@ -314,6 +314,13 @@ pipeline {
                             throw "Robocopy failed with exit code $robocopyCode."
                         }
 
+                        foreach ($logName in @('service.out.log', 'service.err.log')) {
+                            $logPath = Join-Path $destination $logName
+                            if (Test-Path -LiteralPath $logPath) {
+                                Remove-Item -LiteralPath $logPath -Force
+                            }
+                        }
+
                         $serviceArguments = @(
                             $env:SERVICE_MANAGER,
                             'install',
@@ -418,13 +425,15 @@ pipeline {
         failure {
             echo 'Quarkus Obresec API deployment FAILED.'
             powershell '''
-                $logPath = Join-Path $env:DEPLOY_DIR 'service.out.log'
-                Write-Host "===== Service output log: $logPath ====="
+                foreach ($logName in @('service.out.log', 'service.err.log')) {
+                    $logPath = Join-Path $env:DEPLOY_DIR $logName
+                    Write-Host "===== Service log: $logPath ====="
 
-                if (Test-Path -LiteralPath $logPath) {
-                    Get-Content -LiteralPath $logPath -Tail 200
-                } else {
-                    Write-Warning "Service output log was not found."
+                    if (Test-Path -LiteralPath $logPath) {
+                        Get-Content -LiteralPath $logPath -Tail 200
+                    } else {
+                        Write-Warning "Service log '$logName' was not found."
+                    }
                 }
             '''
         }
