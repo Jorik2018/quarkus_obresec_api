@@ -343,7 +343,11 @@ pipeline {
                             "QUARKUS_DATASOURCE_PASSWORD=$mysqlPassword",
                             "MP_JWT_VERIFY_PUBLICKEY_LOCATION=$jwtPublicKeyLocation",
                             "SMALLRYE_JWT_SIGN_KEY_LOCATION=$jwtPrivateKeyLocation",
-                            "QUARKUS_SMALLRYE_JWT_SIGN_KEY_LOCATION=$jwtPrivateKeyLocation"
+                            "QUARKUS_SMALLRYE_JWT_SIGN_KEY_LOCATION=$jwtPrivateKeyLocation",
+                            # Safe placeholders satisfy required config; set real values to enable SSH.
+                            "SSH_HOST=127.0.0.1",
+                            "SSH_USER=disabled",
+                            "SSH_PASSWORD=disabled"
                         )
                         foreach ($entry in $serviceEnvironment) {
                             $serviceArguments += @('--env', $entry)
@@ -388,7 +392,7 @@ pipeline {
                     $ErrorActionPreference = "Stop"
                     $ready = $false
 
-                    for ($attempt = 1; $attempt -le 20; $attempt++) {
+                    for ($attempt = 1; $attempt -le 10; $attempt++) {
                         $service = Get-CimInstance Win32_Service `
                             -Filter "Name='$env:SERVICE_ID'" `
                             -ErrorAction SilentlyContinue
