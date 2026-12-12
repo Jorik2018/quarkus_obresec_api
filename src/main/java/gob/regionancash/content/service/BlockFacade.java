@@ -84,7 +84,12 @@ public class BlockFacade {
 	}
 
 	public List<Block> getBlockListByTheme(String theme) {
-		return Block.list("theme", theme).list();
+		return entityManager
+				.createQuery(
+						"SELECT b FROM Block b WHERE b.theme = :theme",
+						Block.class)
+				.setParameter("theme", theme)
+				.getResultList();
 	}
 
 	public Block load(Integer id) {
