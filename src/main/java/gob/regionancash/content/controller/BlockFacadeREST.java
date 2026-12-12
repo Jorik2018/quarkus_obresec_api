@@ -32,7 +32,7 @@ public class BlockFacadeREST {
 		}
 
 		blockFacade.edit(entity);
-		return Response.ok(true).build();
+		return Response.ok(entity).build();
 	}
 
 	@GET
