@@ -1,105 +1,81 @@
 package gob.regionancash.content.controller;
 
 import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
+import java.util.Map;
+
+import gob.regionancash.content.model.Block;
+import gob.regionancash.content.service.BlockFacade;
 import jakarta.inject.Inject;
-import jakarta.persistence.EntityManager;
+import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
-import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.client.Client;
-import jakarta.ws.rs.client.ClientBuilder;
-import jakarta.ws.rs.client.Entity;
-import jakarta.transaction.Transactional;
-import io.quarkus.panache.common.Parameters;
-import gob.regionancash.content.model.MenuRouter;
-import gob.regionancash.content.model.Node;
-import gob.regionancash.content.model.Box;
-import gob.regionancash.content.model.Block;
-import gob.regionancash.content.model.NodeRevision;
-import gob.regionancash.content.model.UrlAlias;
-import gob.regionancash.content.dto.NodeDTO;
 
 @Path("block")
 public class BlockFacadeREST {
 
-	private final Client client = ClientBuilder.newClient();
+	@Inject
+	BlockFacade blockFacade;
 
 	@POST
-	@Transactional
-	public Response post(Block entity) {
+	public Response save(Block entity) {
+		if (entity == null) {
+			throw new BadRequestException("Block is required");
+		}
+
+		blockFacade.edit(entity);
 		return Response.ok(true).build();
 	}
-
-	@Inject
-	EntityManager entityManager;
 
 	@GET
 	@Path("{id}")
 	public Response load(@PathParam("id") Integer id) {
+		Block block = blockFacade.load(id);
 
-		Block b = Block.findById(id);
-
-		if (b == null) {
-			return Response
-					.status(Response.Status.NOT_FOUND)
-					.build();
+		if (block == null) {
+			throw new NotFoundException("Block not found");
 		}
 
-		if ("Block".equals(b.getModule())
-				&& b.getDelta() != null) {
-
-			Box box = Box.findById(
-					Long.valueOf(b.getDelta()));
-
-			b.setExt(box);
-		}
-
-		return Response.ok(b).build();
+		return Response.ok(block).build();
 	}
 
 	@GET
-	@Path("/{from}/{to}")
+	@Path("{from}/{size}")
 	public Map<String, Object> page(
 			@PathParam("from") int from,
-			@PathParam("to") int size,
+			@PathParam("size") int size,
 			@QueryParam("theme") String theme,
 			@QueryParam("sortField") String sortField) {
-
-		sortField = "region";
-
-		theme = "garland";
-
-		Map<String, Object> result = new HashMap<>();
-
-		String jpql = "SELECT b FROM Block b WHERE b.theme = :theme";
-
-		if (sortField != null && !sortField.isBlank()) {
-			jpql += " ORDER BY b." + sortField;
-		}
-
-		List<Block> data = entityManager
-				.createQuery(jpql, Block.class)
-				.setParameter("theme", theme)
-				.setFirstResult(from)
-				.setMaxResults(size)
-				.getResultList();
-
-		Long total = entityManager
-				.createQuery(
-						"SELECT COUNT(b) FROM Block b WHERE b.theme = :theme",
-						Long.class)
-				.setParameter("theme", theme)
-				.getSingleResult();
-
-		result.put("data", data);
-		result.put("size", total);
-
-		return result;
+		Map<String, Object> filters = new HashMap<>();
+		filters.put("theme", theme);
+		return blockFacade.load(from, size, sortField, filters);
 	}
 
+	@GET
+	@Path("theme/{theme}")
+	public List<Block> getBlockListByTheme(@PathParam("theme") String theme) {
+		return blockFacade.getBlockListByTheme(theme);
+	}
+
+	@GET
+	public Response moduleOperation(
+			@QueryParam("op") String operation,
+			@QueryParam("delta") String delta) {
+		return Response.ok(blockFacade.block(operation, delta)).build();
+	}
+
+	@DELETE
+	@Consumes(MediaType.APPLICATION_JSON)
+	public Response remove(List<Block> selectedBlocks) {
+		blockFacade.remove(selectedBlocks);
+		return Response.ok(true).build();
+	}
 }
