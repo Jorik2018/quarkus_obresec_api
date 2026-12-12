@@ -417,9 +417,6 @@ pipeline {
 
         failure {
             echo 'Quarkus Obresec API deployment FAILED.'
-        }
-
-        failure {
             powershell '''
                 $logPath = Join-Path $env:DEPLOY_DIR 'service.out.log'
                 Write-Host "===== Service output log: $logPath ====="
