@@ -418,5 +418,18 @@ pipeline {
         failure {
             echo 'Quarkus Obresec API deployment FAILED.'
         }
+
+        failure {
+            powershell '''
+                $logPath = Join-Path $env:DEPLOY_DIR 'service.out.log'
+                Write-Host "===== Service output log: $logPath ====="
+
+                if (Test-Path -LiteralPath $logPath) {
+                    Get-Content -LiteralPath $logPath -Tail 200
+                } else {
+                    Write-Warning "Service output log was not found."
+                }
+            '''
+        }
     }
 }
